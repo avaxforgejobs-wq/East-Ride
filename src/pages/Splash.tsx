@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import OnboardSlide1 from '../components/onboarding/OnboardSlide1'
 import OnboardSlide2 from '../components/onboarding/OnboardSlide2'
+import OnboardSlide3 from '../components/onboarding/OnboardSlide3'
+import OnboardSlide4 from '../components/onboarding/OnboardSlide4'
 
-const TOTAL = 3
+const TOTAL = 4 // splash (0) + 3 onboarding slides
 
 export default function Splash() {
   const [current, setCurrent] = useState(0)
@@ -58,7 +60,8 @@ export default function Splash() {
   const slides = [
     <OnboardSlide1 key={`s1-${animKey}`} />,
     <OnboardSlide2 key={`s2-${animKey}`} onSkip={skip} />,
-    <OnboardSlide2 key={`s3-${animKey}`} onSkip={skip} />, // placeholder for slide 3
+    <OnboardSlide3 key={`s3-${animKey}`} onSkip={skip} />,
+    <OnboardSlide4 key={`s4-${animKey}`} onSkip={skip} />,
   ]
 
   const slideStyle: React.CSSProperties = {

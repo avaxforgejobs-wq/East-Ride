@@ -80,7 +80,7 @@ export default function OnboardSlide2({ onSkip }: Props) {
           </p>
 
           {/* Map mockup */}
-          <div style={{ background: '#e8ede0', borderRadius: '12px', height: '180px', overflow: 'hidden' }}>
+          <div style={{ background: '#e8ede0', borderRadius: '12px', height: '150px', overflow: 'hidden' }}>
             <svg width="100%" height="100%" viewBox="-30 0 380 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
               <rect x="0" y="0" width="320" height="180" fill="#e8ede0" />
               {/* Road network */}
@@ -89,7 +89,7 @@ export default function OnboardSlide2({ onSkip }: Props) {
               <path d="M55 0 Q65 55 75 85 Q85 115 95 180" stroke="#fff" strokeWidth="11" fill="none" />
               <path d="M195 0 Q205 55 215 85 Q225 115 235 180" stroke="#fff" strokeWidth="9" fill="none" />
               {/* Green patch */}
-              <rect x="100" y="100" width="60" height="40" rx="6" fill="#c8dba0" opacity="0.6" />
+              {/* <rect x="100" y="100" width="60" height="40" rx="6" fill="#c8dba0" opacity="0.6" /> */}
 
               {/* Curved route line */}
               <path
@@ -126,12 +126,12 @@ export default function OnboardSlide2({ onSkip }: Props) {
 
           {/* Route label */}
           <div style={{
-            background: '#fff', borderRadius: '12px', padding: '14px 16px',
-            display: 'flex', alignItems: 'center', gap: '10px',
+            background: '#fff', borderRadius: '12px', padding: '10px 14px',
+            display: 'flex', alignItems: 'center', gap: '8px',
             marginTop: '8px',
           }}>
-            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#6941C6', flexShrink: 0 }} />
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: '14px', fontWeight: 600, color: '#24202D' }}>
+            <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#6941C6', flexShrink: 0 }} />
+            <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', fontWeight: 600, color: '#24202D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Aroma Junction → COOU, Igbariam
             </span>
           </div>
