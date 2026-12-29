@@ -7,6 +7,7 @@ import OnboardSlide3 from '../components/onboarding/OnboardSlide3'
 import OnboardSlide4 from '../components/onboarding/OnboardSlide4'
 
 const TOTAL = 4 // splash (0) + 3 onboarding slides
+const ONBOARDING_DONE_KEY = 'er_onboarding_done'
 
 export default function Splash() {
   const [current, setCurrent] = useState(0)
@@ -15,6 +16,13 @@ export default function Splash() {
   const [animKey, setAnimKey] = useState(0)
   const touchStartX = useRef<number | null>(null)
   const navigate = useNavigate()
+
+  // If onboarding was already completed, skip straight to /home
+  useEffect(() => {
+    if (localStorage.getItem(ONBOARDING_DONE_KEY)) {
+      navigate('/home', { replace: true })
+    }
+  }, [])
 
   const goTo = (index: number, dir: 'left' | 'right') => {
     if (animating) return
@@ -30,10 +38,16 @@ export default function Splash() {
 
   const next = () => {
     if (current < TOTAL - 1) goTo(current + 1, 'left')
-    else navigate('/home')
+    else {
+      localStorage.setItem(ONBOARDING_DONE_KEY, '1')
+      navigate('/home')
+    }
   }
 
-  const skip = () => navigate('/home')
+  const skip = () => {
+    localStorage.setItem(ONBOARDING_DONE_KEY, '1')
+    navigate('/home')
+  }
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX
