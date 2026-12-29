@@ -19,7 +19,7 @@ export default function FareOffer() {
   const decrement = () => setFare(f => Math.max(MIN, f - STEP))
   const increment = () => setFare(f => f + STEP)
 
-  const vehicleLabel = vehicle === 'car' ? 'Car' : 'Keke'
+
 
   return (
     <div style={{ minHeight: '100svh', background: '#F5F1FF', display: 'flex', flexDirection: 'column' }}>
