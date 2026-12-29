@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
 import CustomerHome from './pages/CustomerHome.tsx'
+import FareOffer from './pages/FareOffer.tsx'
+import FindingDriver from './pages/FindingDriver.tsx'
+import PlanRide from './pages/PlanRide.tsx'
+import RideOptions from './pages/RideOptions.tsx'
 import RoleSelect from './pages/RoleSelect.tsx'
 import Splash from './pages/Splash.tsx'
 import CustomerSignup from './pages/signup/CustomerSignup.tsx'
@@ -18,6 +22,10 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/signup/customer/verify" element={<VerifyEmail />} />
         <Route path="/signup/customer/profile" element={<CustomerHome />} />
         <Route path="/dashboard" element={<CustomerHome />} />
+        <Route path="/plan-ride" element={<PlanRide />} />
+        <Route path="/ride-options" element={<RideOptions />} />
+        <Route path="/fare-offer" element={<FareOffer />} />
+        <Route path="/finding-driver" element={<FindingDriver />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

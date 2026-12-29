@@ -19,7 +19,7 @@ export default function CustomerHome() {
         background: '#39236B', borderRadius: '0 0 20px 20px',
         padding: '20px 20px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       }}>
-        <button style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+        <button onClick={() => navigate('/plan-ride')} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
           <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden="true">
               <path d="M8 1 C4.1 1 1 4.1 1 8 C1 13 8 19 8 19 C8 19 15 13 15 8 C15 4.1 11.9 1 8 1 Z" stroke="#F9C846" strokeWidth="1.8" fill="none"/>
