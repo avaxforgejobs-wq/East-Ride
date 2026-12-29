@@ -6,6 +6,11 @@
   --loading-accent: #F9C846;
   --loading-background: #F5F1FF;
   --loading-text: #24202D;
+
+  /* Typography */
+  --font-display: 'Nunito', system-ui, sans-serif;
+  --font-heading: 'Nunito', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
 }
 
 * {
@@ -15,14 +20,78 @@
 }
 
 body {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 23px;
   background: #fff;
   color: var(--loading-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Display — e.g. "Go East" */
+.text-display {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 44px;
+  line-height: 48px;
+}
+
+/* Heading — e.g. "Book a ride" */
+.text-heading {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 36px;
+}
+
+/* Body & labels — e.g. "Set your pickup location" */
+.text-body {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 23px;
+}
+
 #root {
   width: 100%;
   min-height: 100svh;
+}
+
+/* Onboarding text entrance animations */
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.onboard-animate-1 {
+  animation: slideUpFade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.05s;
+}
+.onboard-animate-2 {
+  animation: slideUpFade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.15s;
+}
+.onboard-animate-3 {
+  animation: slideUpFade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.25s;
+}
+.onboard-animate-4 {
+  animation: slideUpFade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.35s;
+}
+.onboard-animate-card {
+  animation: fadeIn 0.5s ease both;
+  animation-delay: 0.1s;
 }

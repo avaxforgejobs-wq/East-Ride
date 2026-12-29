@@ -1,160 +1,160 @@
-// Splash screen — first screen the user sees
+// Onboarding flow — swipeable slides with animation
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import OnboardSlide1 from '../components/onboarding/OnboardSlide1'
+import OnboardSlide2 from '../components/onboarding/OnboardSlide2'
+
+const TOTAL = 3
 
 export default function Splash() {
+  const [current, setCurrent] = useState(0)
+  const [animDir, setAnimDir] = useState<'left' | 'right' | null>(null)
+  const [animating, setAnimating] = useState(false)
+  const [animKey, setAnimKey] = useState(0)
+  const touchStartX = useRef<number | null>(null)
+  const navigate = useNavigate()
+
+  const goTo = (index: number, dir: 'left' | 'right') => {
+    if (animating) return
+    setAnimDir(dir)
+    setAnimating(true)
+    setTimeout(() => {
+      setCurrent(index)
+      setAnimKey(k => k + 1)
+      setAnimating(false)
+      setAnimDir(null)
+    }, 320)
+  }
+
+  const next = () => {
+    if (current < TOTAL - 1) goTo(current + 1, 'left')
+    else navigate('/home')
+  }
+
+  const skip = () => navigate('/home')
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return
+    const diff = touchStartX.current - e.changedTouches[0].clientX
+    if (Math.abs(diff) > 50) {
+      if (diff > 0 && current < TOTAL - 1) goTo(current + 1, 'left')
+      if (diff < 0 && current > 0) goTo(current - 1, 'right')
+    }
+    touchStartX.current = null
+  }
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' && current < TOTAL - 1) goTo(current + 1, 'left')
+      if (e.key === 'ArrowLeft' && current > 0) goTo(current - 1, 'right')
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [current, animating])
+
+  const slides = [
+    <OnboardSlide1 key={`s1-${animKey}`} />,
+    <OnboardSlide2 key={`s2-${animKey}`} onSkip={skip} />,
+    <OnboardSlide2 key={`s3-${animKey}`} onSkip={skip} />, // placeholder for slide 3
+  ]
+
+  const slideStyle: React.CSSProperties = {
+    width: '100%',
+    minHeight: '100svh',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    transition: 'opacity 320ms ease, transform 320ms cubic-bezier(0.4,0,0.2,1)',
+    opacity: animating ? 0 : 1,
+    transform: animating
+      ? animDir === 'left' ? 'translateX(-36px)' : 'translateX(36px)'
+      : 'translateX(0)',
+  }
+
   return (
     <div
-      className="flex flex-col w-full bg-white overflow-hidden"
-      style={{ minHeight: '100svh' }}
+      style={{ minHeight: '100svh', position: 'relative', overflow: 'hidden', background: '#fff' }}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
-      {/* ── Top section: white, location pill + logo ── */}
-      <div className="flex flex-col items-center flex-1 pt-16 pb-6 px-6">
-
-        {/* Location pill */}
-        <div
-          style={{
-            border: '1.5px solid #d1c8f0',
-            borderRadius: '999px',
-            padding: '10px 20px',
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '0.12em',
-            color: '#39236B',
-            background: '#fff',
-            alignSelf: 'center',
-            marginTop: '24px',
-          }}
-        >
-          SOUTH EAST, NG
-        </div>
-
-        {/* Logo */}
-        <div
-          className="flex items-center justify-center flex-1"
-          style={{ width: '100%' }}
-        >
-          <img
-            src="/banner.png"
-            alt="East Ride"
-            style={{ height: '160px', width: 'auto' }}
-          />
+      <div style={{ position: 'relative', width: '100%', minHeight: '100svh' }}>
+        <div style={slideStyle}>
+          {slides[current]}
         </div>
       </div>
 
-      {/* ── Bottom card: purple ── */}
-      <div
-        style={{
-          background: '#39236B',
-          borderRadius: '24px 24px 0 0',
-          padding: '36px 28px 48px',
-          position: 'relative',
-          overflow: 'hidden',
-          minHeight: '42vh',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-        }}
-      >
-        {/* Decorative road / wave path */}
-        <svg
+      {/* Bottom controls — slides 2 and 3 */}
+      {current >= 1 && (
+        <div
           style={{
-            position: 'absolute',
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
             right: 0,
-            top: 0,
-            height: '100%',
-            width: '55%',
-            opacity: 0.15,
-          }}
-          viewBox="0 0 200 400"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <path
-            d="M180 0 C160 60 100 80 120 160 C140 240 200 260 160 340 C140 380 100 400 80 400"
-            stroke="#ffffff"
-            strokeWidth="30"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M180 0 C160 60 100 80 120 160 C140 240 200 260 160 340 C140 380 100 400 80 400"
-            stroke="#8b6fc4"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray="8 8"
-            fill="none"
-          />
-        </svg>
-
-        {/* Yellow accent dot */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: '28%',
-            top: '28%',
-            width: '10px',
-            height: '10px',
-            borderRadius: '50%',
-            background: '#F9C846',
-          }}
-        />
-
-        {/* Card content */}
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <p
-            style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              letterSpacing: '0.13em',
-              color: '#F9C846',
-              textTransform: 'uppercase',
-              marginBottom: '14px',
-            }}
-          >
-            Made for the South East
-          </p>
-
-          <h1
-            style={{
-              fontSize: '38px',
-              fontWeight: 900,
-              color: '#ffffff',
-              lineHeight: 1.1,
-              marginBottom: '16px',
-              letterSpacing: '-0.5px',
-            }}
-          >
-            Your ride,<br />right here.
-          </h1>
-
-          <p
-            style={{
-              fontSize: '14px',
-              color: 'rgba(255,255,255,0.75)',
-              lineHeight: 1.6,
-            }}
-          >
-            Find a ride across South East Nigeria.
-          </p>
-        </div>
-
-        {/* Pagination indicator */}
-        <div
-          style={{
+            padding: '0 24px 40px',
             display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            marginTop: '32px',
-            position: 'relative',
-            zIndex: 1,
+            flexDirection: 'column',
+            gap: '20px',
+            background: 'linear-gradient(to top, #F5F1FF 70%, transparent)',
+            zIndex: 20,
           }}
         >
-          <div style={{ height: '4px', width: '28px', borderRadius: '999px', background: '#F9C846' }} />
-          <div style={{ height: '4px', width: '48px', borderRadius: '999px', background: 'rgba(255,255,255,0.25)' }} />
+          {/* Dots + counter */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              {Array.from({ length: TOTAL }).map((_, i) => (
+                <div
+                  key={i}
+                  style={{
+                    height: '10px',
+                    borderRadius: '999px',
+                    background: i === current ? '#39236B' : '#d1c8e8',
+                    width: i === current ? '28px' : '10px',
+                    transition: 'all 0.3s ease',
+                    display: i === 0 ? 'none' : 'block', // hide dot for splash slide
+                  }}
+                />
+              ))}
+            </div>
+            <span style={{
+              fontSize: '13px', color: '#6941C6',
+              fontFamily: 'var(--font-body)', fontWeight: 500,
+            }}>
+              {current} of 3
+            </span>
+          </div>
+
+          {/* Next button */}
+          <button
+            onClick={next}
+            style={{
+              width: '100%',
+              padding: '18px',
+              borderRadius: '16px',
+              background: '#39236B',
+              color: '#fff',
+              fontFamily: 'var(--font-heading)',
+              fontWeight: 800,
+              fontSize: '17px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: '0 4px 24px rgba(57,35,107,0.25)',
+              transition: 'transform 0.15s ease',
+            }}
+            onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.97)')}
+            onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
+          >
+            {current === TOTAL - 1 ? 'Get Started' : 'Next'} <span style={{ fontSize: '20px' }}>→</span>
+          </button>
         </div>
-      </div>
+      )}
     </div>
   )
 }
