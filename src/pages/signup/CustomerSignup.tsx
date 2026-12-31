@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { sendEmailOtp } from '../../lib/auth'
 
 const schema = z.object({
   fullName: z.string().min(2, 'Enter your full name'),
@@ -23,9 +24,14 @@ export default function CustomerSignup() {
     mode: 'onChange',
   })
 
-  const onSubmit = (data: FormData) => {
-    // TODO: send OTP to email via Supabase
-    navigate('/signup/customer/verify', { state: { email: data.email } })
+  const onSubmit = async (data: FormData) => {
+    const { error } = await sendEmailOtp(data.email)
+    if (error) {
+      console.error('OTP send error:', error)
+      // TODO: show inline error toast
+      return
+    }
+    navigate('/signup/customer/verify', { state: { email: data.email, fullName: data.fullName, phone: data.phone } })
   }
 
   return (

@@ -1,6 +1,7 @@
 // Step 2 of 2 — Verify email OTP
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { verifyEmailOtp, upsertProfile } from '../../lib/auth'
 
 const CODE_LENGTH = 6
 const RESEND_SECONDS = 30
@@ -11,16 +12,16 @@ type CodeState = 'idle' | 'valid' | 'invalid'
 export default function VerifyEmail() {
   const navigate = useNavigate()
   const location = useLocation()
+  const state    = location.state as { email?: string; fullName?: string; phone?: string } | null
 
   // Persist email across refreshes via sessionStorage
-  const emailFromState = (location.state as { email?: string })?.email
+  const emailFromState = state?.email
   const email = (() => {
-    if (emailFromState) {
-      sessionStorage.setItem(EMAIL_KEY, emailFromState)
-      return emailFromState
-    }
+    if (emailFromState) { sessionStorage.setItem(EMAIL_KEY, emailFromState); return emailFromState }
     return sessionStorage.getItem(EMAIL_KEY) ?? 'name@example.com'
   })()
+  const fullName = state?.fullName ?? ''
+  const phone    = state?.phone    ?? ''
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
@@ -75,10 +76,13 @@ export default function VerifyEmail() {
 
   const isComplete = digits.every(d => d !== '')
 
-  const handleVerify = () => {
+  const handleVerify = async () => {
     if (!isComplete || codeState === 'invalid') return
-    const isCorrect = true // swap with Supabase OTP check
-    if (isCorrect) {
+    const token = digits.join('')
+    const { error } = await verifyEmailOtp(email, token)
+    if (!error) {
+      // Create profile in Supabase
+      await upsertProfile({ fullName, phone, email, role: 'customer' })
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
       setTimeout(() => navigate('/signup/customer/profile'), 600)

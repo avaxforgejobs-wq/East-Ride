@@ -1,16 +1,40 @@
 // Role selection — "Why are you joining East Ride?"
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 type Role = 'customer' | 'driver' | null
 
+const LOC_ASKED_KEY = 'er_location_asked'
+
 export default function RoleSelect() {
   const [selected, setSelected] = useState<Role>(null)
+  const [showLocModal, setShowLocModal] = useState(false)
   const navigate = useNavigate()
+
+  // Ask for location once on first visit to this page
+  useEffect(() => {
+    if (localStorage.getItem(LOC_ASKED_KEY)) return
+    // Small delay so the page renders first
+    const t = setTimeout(() => setShowLocModal(true), 600)
+    return () => clearTimeout(t)
+  }, [])
+
+  const handleAllowLocation = () => {
+    localStorage.setItem(LOC_ASKED_KEY, '1')
+    setShowLocModal(false)
+    navigator.geolocation.getCurrentPosition(
+      () => {}, // granted — position stored by browser
+      () => {}  // denied — silent, we'll ask again on the map
+    )
+  }
+
+  const handleDenyLocation = () => {
+    localStorage.setItem(LOC_ASKED_KEY, '1')
+    setShowLocModal(false)
+  }
 
   const handleContinue = () => {
     if (!selected) return
-    // Navigate based on role — routes to be built later
     navigate(selected === 'customer' ? '/signup/customer' : '/signup/driver')
   }
 
@@ -248,6 +272,80 @@ export default function RoleSelect() {
           Continue
         </button>
       </div>
+
+      {/* Location permission modal */}
+      {showLocModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100,
+            background: 'rgba(36,32,45,0.55)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+            backdropFilter: 'blur(2px)',
+          }}
+        >
+          <div
+            style={{
+              background: '#fff', borderRadius: '24px 24px 0 0',
+              padding: '28px 24px 48px',
+              width: '100%', maxWidth: '480px',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px',
+              animation: 'slideUp 0.28s cubic-bezier(0.22,1,0.36,1)',
+            }}
+          >
+            <style>{`@keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
+
+            {/* Icon */}
+            <div style={{
+              width: '64px', height: '64px', borderRadius: '50%',
+              background: '#F5F1FF',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                <path d="M14 2 C9.0 2 5 6.0 5 11 C5 17.5 14 26 14 26 C14 26 23 17.5 23 11 C23 6.0 19.0 2 14 2 Z"
+                  stroke="#6941C6" strokeWidth="2" fill="none"/>
+                <circle cx="14" cy="11" r="3.5" fill="#6941C6"/>
+              </svg>
+            </div>
+
+            <h2 style={{
+              fontFamily: 'var(--font-heading)', fontWeight: 800,
+              fontSize: '20px', color: '#24202D', textAlign: 'center', margin: 0,
+            }}>
+              Allow location access
+            </h2>
+
+            <p style={{
+              fontFamily: 'var(--font-body)', fontSize: '14px',
+              lineHeight: '22px', color: '#6b6375', textAlign: 'center', margin: 0,
+            }}>
+              East Ride uses your location to find nearby drivers and calculate accurate fares across South East Nigeria.
+            </p>
+
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+              <button
+                onClick={handleAllowLocation}
+                style={{
+                  width: '100%', padding: '16px', borderRadius: '14px',
+                  background: '#39236B', color: '#fff', border: 'none', cursor: 'pointer',
+                  fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '16px',
+                }}
+              >
+                Allow location
+              </button>
+              <button
+                onClick={handleDenyLocation}
+                style={{
+                  width: '100%', padding: '16px', borderRadius: '14px',
+                  background: '#F5F1FF', color: '#39236B', border: 'none', cursor: 'pointer',
+                  fontFamily: 'var(--font-body)', fontWeight: 600, fontSize: '15px',
+                }}
+              >
+                Not now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
