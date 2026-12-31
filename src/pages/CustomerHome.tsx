@@ -1,6 +1,8 @@
 // Customer home screen — main booking screen
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Map from '../components/Map'
+import { reverseGeocode, saveUserCityState } from '../lib/location'
 
 const RECENT_DESTINATIONS = [
   { id: 1, name: 'Eke Awka Market', label: 'Recent destination' },
@@ -8,7 +10,15 @@ const RECENT_DESTINATIONS = [
 
 export default function CustomerHome() {
   const navigate = useNavigate()
-  const city = 'Awka, Anambra'
+  const [city, setCity] = useState('Awka, Anambra')
+
+  const handleLocate = async ({ lat, lng }: { lat: number; lng: number }) => {
+    const geo = await reverseGeocode(lng, lat)
+    if (!geo) return
+    const label = [geo.city, geo.state].filter(Boolean).join(', ')
+    if (label) setCity(label)
+    await saveUserCityState(geo.city, geo.state)
+  }
 
   return (
     <div style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', background: '#f0ece8', position: 'relative' }}>
@@ -42,7 +52,7 @@ export default function CustomerHome() {
 
       {/* ── Map — locate button is inside Map component ── */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 'calc(100svh - 220px)' }}>
-        <Map />
+        <Map onLocate={handleLocate} />
       </div>
 
       {/* ── Bottom sheet ── */}

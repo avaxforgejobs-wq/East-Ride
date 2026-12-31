@@ -1,6 +1,7 @@
 // Plan your ride — route selection page
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { reverseGeocode } from '../lib/location'
 
 const RECENT_PLACES = [
   { id: 1, name: 'Upper Iweka',       sub: 'Onitsha, Anambra' },
@@ -11,12 +12,38 @@ const RECENT_PLACES = [
 export default function PlanRide() {
   const navigate = useNavigate()
   const [pickup, setPickup]           = useState('Aroma Junction, Awka')
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [locating, setLocating]       = useState(false)
   const [destination, setDestination] = useState('COOU, Igbariam campus')
   const [editing, setEditing]         = useState<'pickup' | 'destination' | null>(null)
 
+  const locatePickup = useCallback(() => {
+    if (!('geolocation' in navigator) || locating) return
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const { latitude: lat, longitude: lng } = pos.coords
+        setPickupCoords({ lat, lng })
+        const geo = await reverseGeocode(lng, lat)
+        if (geo?.placeName) setPickup(geo.placeName)
+        setLocating(false)
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }, [locating])
+
+  useEffect(() => {
+    navigator.permissions?.query({ name: 'geolocation' }).then(result => {
+      if (result.state === 'granted') {
+        locatePickup()
+      }
+    }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleSeeOptions = () => {
     if (!pickup || !destination) return
-    navigate('/ride-options', { state: { pickup, destination } })
+    navigate('/ride-options', { state: { pickup, destination, pickupCoords } })
   }
 
   return (
@@ -115,10 +142,17 @@ export default function PlanRide() {
             </div>
 
             {/* Locate icon */}
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-            }}>
+            <button
+              type="button"
+              onClick={e => { e.stopPropagation(); locatePickup() }}
+              aria-label="Use current location for pickup"
+              style={{
+                width: '36px', height: '36px', borderRadius: '10px',
+                background: '#F5F1FF', border: 'none', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                opacity: locating ? 0.5 : 1,
+              }}
+            >
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
                 <circle cx="9" cy="9" r="7" stroke="#6941C6" strokeWidth="1.6" fill="none"/>
                 <circle cx="9" cy="9" r="2.5" stroke="#6941C6" strokeWidth="1.6" fill="none"/>
@@ -127,7 +161,7 @@ export default function PlanRide() {
                 <line x1="1" y1="9" x2="3.5" y2="9" stroke="#6941C6" strokeWidth="1.6" strokeLinecap="round"/>
                 <line x1="14.5" y1="9" x2="17" y2="9" stroke="#6941C6" strokeWidth="1.6" strokeLinecap="round"/>
               </svg>
-            </div>
+            </button>
           </div>
 
           {/* Destination row */}

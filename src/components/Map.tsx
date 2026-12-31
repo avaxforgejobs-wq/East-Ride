@@ -6,7 +6,7 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN ?? ''
 
 interface Props {
-  onLocate?: () => void
+  onLocate?: (coords: { lat: number; lng: number }) => void
 }
 
 const SE_CITIES: { name: string; lng: number; lat: number; isSelected?: boolean }[] = [
@@ -60,6 +60,13 @@ export default function Map({ onLocate }: Props) {
           .setLngLat([city.lng, city.lat])
           .addTo(map)
       })
+
+      // Auto-locate if permission is already granted
+      navigator.permissions?.query({ name: 'geolocation' }).then(result => {
+        if (result.state === 'granted') {
+          doLocate()
+        }
+      }).catch(() => {})
     })
 
     return () => {
@@ -104,7 +111,7 @@ export default function Map({ onLocate }: Props) {
           .addTo(mapRef.current!)
 
         mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 14, duration: 1400, essential: true })
-        onLocate?.()
+        onLocate?.({ lat: latitude, lng: longitude })
       },
       err => {
         if (err.code === err.PERMISSION_DENIED) {
