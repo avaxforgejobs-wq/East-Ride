@@ -1,9 +1,9 @@
 // Fare offer — step 3 of 3
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { calculateFare, detectCityKey } from '../utils/fare'
 
-const STEP = 500
-const MIN  = 500
+const STEP = 50 // adjust in ₦50 steps for precision
 
 export default function FareOffer() {
   const navigate = useNavigate()
@@ -12,12 +12,28 @@ export default function FareOffer() {
     pickup      = 'Aroma Junction, Awka',
     destination = 'COOU, Igbariam campus',
     vehicle     = 'car',
-  } = (location.state as { pickup?: string; destination?: string; vehicle?: string }) ?? {}
+    distanceKm  = 10,
+    durationMin = 38,
+  } = (location.state as {
+    pickup?: string; destination?: string; vehicle?: string
+    distanceKm?: number; durationMin?: number
+  }) ?? {}
 
-  const [fare, setFare] = useState(7500)
+  // Calculate fares from the algorithm
+  const { recommendedFare, minimumFare } = useMemo(
+    () => calculateFare(distanceKm, durationMin, vehicle, detectCityKey(pickup)),
+    [distanceKm, durationMin, vehicle, pickup]
+  )
 
-  const decrement = () => setFare(f => Math.max(MIN, f - STEP))
+  const [fare, setFare] = useState(recommendedFare)
+
+  const decrement = () => setFare(f => Math.max(minimumFare, f - STEP))
   const increment = () => setFare(f => f + STEP)
+
+  const belowMin = fare < minimumFare
+  const offerStatus = belowMin
+    ? `Minimum offer is ₦${minimumFare.toLocaleString('en-NG')}`
+    : 'Your offer meets the minimum fare.'
 
 
 
@@ -128,18 +144,19 @@ export default function FareOffer() {
 
           {/* Step hint */}
           <p style={{ fontFamily: 'var(--font-body)', fontSize: '13px', color: 'rgba(255,255,255,0.7)' }}>
-            Adjust in ₦500 steps
+            Adjust in ₦{STEP} steps · Min ₦{minimumFare.toLocaleString('en-NG')}
           </p>
 
           {/* Divider */}
           <div style={{ width: '100%', height: '1px', background: 'rgba(255,255,255,0.15)' }} />
 
-          {/* Not yet charged label */}
+          {/* Offer status */}
           <p style={{
             fontFamily: 'var(--font-body)', fontSize: '12px', fontWeight: 700,
-            letterSpacing: '0.1em', color: '#F9C846', textTransform: 'uppercase',
+            letterSpacing: '0.08em', textTransform: 'uppercase',
+            color: belowMin ? '#ff8080' : '#F9C846',
           }}>
-            Your Offer · Not yet charged
+            {belowMin ? offerStatus : 'Your Offer · Not yet charged'}
           </p>
         </div>
 
@@ -191,16 +208,18 @@ export default function FareOffer() {
       }}>
         <button
           onClick={() => navigate('/finding-driver', { state: { pickup, destination, vehicle, fare } })}
+          disabled={belowMin}
           style={{
             width: '100%', padding: '18px', borderRadius: '16px',
-            background: '#39236B', color: '#fff',
+            background: belowMin ? '#d1c8e8' : '#39236B',
+            color: belowMin ? '#9e8fc0' : '#fff',
             fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '17px',
-            border: 'none', cursor: 'pointer',
+            border: 'none', cursor: belowMin ? 'default' : 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
             transition: 'transform 0.15s',
-            boxShadow: '0 4px 20px rgba(57,35,107,0.25)',
+            boxShadow: belowMin ? 'none' : '0 4px 20px rgba(57,35,107,0.25)',
           }}
-          onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.97)')}
+          onMouseDown={e => { if (!belowMin) e.currentTarget.style.transform = 'scale(0.97)' }}
           onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
         >
           Find a driver <span style={{ fontSize: '20px' }}>→</span>

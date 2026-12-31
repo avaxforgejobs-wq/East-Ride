@@ -1,8 +1,42 @@
 // Ride options — choose vehicle type
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { calculateFare, detectCityKey } from '../utils/fare'
 
 type VehicleType = 'car' | 'keke'
+
+interface RouteInfo {
+  distanceKm: number
+  durationMin: number
+  loading: boolean
+  error: boolean
+}
+
+async function fetchRoute(pickup: string, destination: string, token: string): Promise<{ distanceKm: number; durationMin: number }> {
+  // Geocode both places using Mapbox Geocoding API
+  const geocode = async (place: string) => {
+    const res = await fetch(
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(place)}.json?country=NG&proximity=7.0693,6.2104&access_token=${token}`
+    )
+    const data = await res.json()
+    const [lng, lat] = data.features[0]?.center ?? [7.0693, 6.2104]
+    return { lng, lat }
+  }
+
+  const [origin, dest] = await Promise.all([geocode(pickup), geocode(destination)])
+
+  // Get driving route from Mapbox Directions API
+  const res = await fetch(
+    `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?overview=false&access_token=${token}`
+  )
+  const data = await res.json()
+  const route = data.routes?.[0]
+
+  return {
+    distanceKm:  route ? Math.round((route.distance / 1000) * 10) / 10 : 10,
+    durationMin: route ? Math.round(route.duration / 60) : 38,
+  }
+}
 
 const VEHICLES = [
   {
@@ -52,8 +86,67 @@ export default function RideOptions() {
     (location.state as { pickup?: string; destination?: string }) ?? {}
 
   const [selected, setSelected] = useState<VehicleType>('car')
+  const [route, setRoute] = useState<RouteInfo>({ distanceKm: 10, durationMin: 38, loading: true, error: false })
 
-  const selectedVehicle = VEHICLES.find(v => v.id === selected)!
+  useEffect(() => {
+    const token = import.meta.env.VITE_MAPBOX_TOKEN
+    if (!token) { setRoute(r => ({ ...r, loading: false })); return }
+
+    fetchRoute(pickup, destination, token)
+      .then(({ distanceKm, durationMin }) => setRoute({ distanceKm, durationMin, loading: false, error: false }))
+      .catch(() => setRoute(r => ({ ...r, loading: false, error: true })))
+  }, [pickup, destination])
+
+  // Calculate fares for each vehicle using real distance/duration
+  const cityKey = detectCityKey(pickup)
+  const carFare  = calculateFare(route.distanceKm, route.durationMin, 'car',  cityKey)
+  const kekeFare = calculateFare(route.distanceKm, route.durationMin, 'keke', cityKey)
+
+  const selectedVehicle = selected === 'car'
+    ? { name: 'Car',  fare: carFare  }
+    : { name: 'Keke', fare: kekeFare }
+
+  const VEHICLES = [
+    {
+      id: 'car' as VehicleType,
+      name: 'Car',
+      riders: 'Up to 4 riders',
+      detail: route.loading ? 'Calculating...' : `${route.distanceKm} km · ${route.durationMin} min est.`,
+      detailColor: '#6941C6',
+      fare: carFare,
+      icon: (
+        <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+          <path d="M4 18 L7 8 L29 8 L32 18" stroke="#6941C6" strokeWidth="2" strokeLinecap="round" fill="none"/>
+          <rect x="2" y="18" width="32" height="8" rx="4" fill="none" stroke="#6941C6" strokeWidth="2"/>
+          <rect x="8" y="8" width="7" height="7" rx="1.5" fill="#6941C6" opacity="0.25"/>
+          <rect x="21" y="8" width="7" height="7" rx="1.5" fill="#6941C6" opacity="0.25"/>
+          <circle cx="9"  cy="26" r="4" fill="#6941C6"/>
+          <circle cx="27" cy="26" r="4" fill="#6941C6"/>
+          <circle cx="9"  cy="26" r="1.5" fill="#F5F1FF"/>
+          <circle cx="27" cy="26" r="1.5" fill="#F5F1FF"/>
+        </svg>
+      ),
+    },
+    {
+      id: 'keke' as VehicleType,
+      name: 'Keke',
+      riders: 'Up to 3 riders',
+      detail: route.loading ? 'Calculating...' : `${route.durationMin + 17} min est. trip`,
+      detailColor: '#6b6375',
+      fare: kekeFare,
+      icon: (
+        <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+          <rect x="8" y="6" width="20" height="14" rx="3" fill="none" stroke="#6b6375" strokeWidth="2"/>
+          <path d="M4 20 L8 20" stroke="#6b6375" strokeWidth="2" strokeLinecap="round"/>
+          <path d="M4 14 L8 10" stroke="#6b6375" strokeWidth="2" strokeLinecap="round"/>
+          <circle cx="9"  cy="24" r="3.5" fill="none" stroke="#6b6375" strokeWidth="2"/>
+          <circle cx="27" cy="24" r="3.5" fill="none" stroke="#6b6375" strokeWidth="2"/>
+          <rect x="12" y="10" width="12" height="7" rx="1.5" fill="#6b6375" opacity="0.2"/>
+          <line x1="18" y1="6" x2="18" y2="10" stroke="#6b6375" strokeWidth="1.5"/>
+        </svg>
+      ),
+    },
+  ]
 
   return (
     <div style={{ minHeight: '100svh', background: '#F5F1FF', display: 'flex', flexDirection: 'column' }}>
@@ -160,6 +253,9 @@ export default function RideOptions() {
                 <p style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '17px', color: '#24202D', marginBottom: '2px' }}>{v.name}</p>
                 <p style={{ fontFamily: 'var(--font-body)', fontSize: '13px', color: '#6b6375', marginBottom: '3px' }}>{v.riders}</p>
                 <p style={{ fontFamily: 'var(--font-body)', fontSize: '13px', fontWeight: 600, color: v.detailColor }}>{v.detail}</p>
+                <p style={{ fontFamily: 'var(--font-body)', fontSize: '13px', fontWeight: 700, color: '#39236B', marginTop: '2px' }}>
+                  ₦{v.fare.recommendedFare.toLocaleString('en-NG')} suggested
+                </p>
               </div>
 
               {/* Radio */}
@@ -188,7 +284,13 @@ export default function RideOptions() {
         background: 'linear-gradient(to top, #F5F1FF 80%, transparent)',
       }}>
         <button
-          onClick={() => navigate('/fare-offer', { state: { pickup, destination, vehicle: selected } })}
+          onClick={() => navigate('/fare-offer', { state: {
+            pickup,
+            destination,
+            vehicle: selected,
+            distanceKm:  route.distanceKm,
+            durationMin: route.durationMin,
+          } })}
           style={{
             width: '100%', padding: '18px', borderRadius: '16px',
             background: '#39236B', color: '#fff',
@@ -201,8 +303,7 @@ export default function RideOptions() {
           onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.97)')}
           onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
         >
-          Continue with {selectedVehicle.name} <span style={{ fontSize: '20px' }}>→</span>
-        </button>
+          Continue with {selectedVehicle.name} <span style={{ fontSize: '20px' }}>→</span>        </button>
       </div>
     </div>
   )
