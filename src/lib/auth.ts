@@ -1,56 +1,41 @@
-// Auth service — OTP sent via EmailJS Edge Function, verified via Supabase
+// Auth service — calls Supabase Edge Functions for OTP via EmailJS
 import { supabase } from './supabase'
 
-const FUNCTIONS_URL = `https://nppmmjwqzbpkzxudldwj.supabase.co/functions/v1`
+const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`
+const ANON_KEY      = import.meta.env.VITE_SUPABASE_ANON_KEY as string
 
-/**
- * Step 1 — Generate OTP and send via EmailJS (through Edge Function).
- */
-export async function sendEmailOtp(email: string): Promise<{ error: string | null }> {
+async function callFunction(name: string, body: object): Promise<{ error: string | null; data?: unknown }> {
   try {
-    const res = await fetch(`${FUNCTIONS_URL}/send-otp`, {
+    const res = await fetch(`${FUNCTIONS_URL}/${name}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${ANON_KEY}`,
+      },
+      body: JSON.stringify(body),
     })
-    const data = await res.json()
-    if (!res.ok) return { error: data.error ?? 'Failed to send code' }
-    return { error: null }
-  } catch {
-    return { error: 'Network error. Please try again.' }
+    const json = await res.json()
+    return { error: json.error ?? null, data: json }
+  } catch (err) {
+    return { error: (err as Error).message }
   }
 }
 
 /**
+ * Step 1 — Send 6-digit OTP to email via EmailJS Edge Function.
+ */
+export async function sendEmailOtp(email: string): Promise<{ error: string | null }> {
+  return callFunction('send-otp', { email })
+}
+
+/**
  * Step 2 — Verify the 6-digit code the user entered.
- * On success, the Edge Function returns a Supabase magic link which we
- * use to establish a real session.
  */
 export async function verifyEmailOtp(
   email: string,
   code: string
 ): Promise<{ error: string | null }> {
-  try {
-    const res = await fetch(`${FUNCTIONS_URL}/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, code }),
-    })
-    const data = await res.json()
-    if (!res.ok) return { error: data.error ?? 'Incorrect code' }
-
-    // Exchange the magic link for a real Supabase session
-    const url = new URL(data.action_link)
-    const token = url.searchParams.get('token') ?? ''
-    const type  = (url.searchParams.get('type') ?? 'magiclink') as 'magiclink'
-
-    const { error: sessionError } = await supabase.auth.verifyOtp({ email, token, type })
-    if (sessionError) return { error: sessionError.message }
-
-    return { error: null }
-  } catch {
-    return { error: 'Network error. Please try again.' }
-  }
+  return callFunction('verify-otp', { email, code })
 }
 
 /**
@@ -71,22 +56,16 @@ export async function upsertProfile(data: {
     phone:     data.phone,
     email:     data.email,
     role:      data.role,
-  })
+  } as never)
 
   return { error: error?.message ?? null }
 }
 
-/**
- * Get the current session user.
- */
 export async function getCurrentUser() {
   const { data: { user } } = await supabase.auth.getUser()
   return user
 }
 
-/**
- * Sign out.
- */
 export async function signOut() {
   await supabase.auth.signOut()
 }

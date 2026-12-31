@@ -38,47 +38,6 @@ async function fetchRoute(pickup: string, destination: string, token: string): P
   }
 }
 
-const VEHICLES = [
-  {
-    id: 'car' as VehicleType,
-    name: 'Car',
-    riders: 'Up to 4 riders',
-    detail: '27.4 km · 38 min est.',
-    detailColor: '#6941C6',
-    icon: (
-      <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
-        <path d="M4 18 L7 8 L29 8 L32 18" stroke="#6941C6" strokeWidth="2" strokeLinecap="round" fill="none"/>
-        <rect x="2" y="18" width="32" height="8" rx="4" fill="none" stroke="#6941C6" strokeWidth="2"/>
-        <rect x="8" y="8" width="7" height="7" rx="1.5" fill="#6941C6" opacity="0.25"/>
-        <rect x="21" y="8" width="7" height="7" rx="1.5" fill="#6941C6" opacity="0.25"/>
-        <circle cx="9"  cy="26" r="4" fill="#6941C6"/>
-        <circle cx="27" cy="26" r="4" fill="#6941C6"/>
-        <circle cx="9"  cy="26" r="1.5" fill="#F5F1FF"/>
-        <circle cx="27" cy="26" r="1.5" fill="#F5F1FF"/>
-      </svg>
-    ),
-  },
-  {
-    id: 'keke' as VehicleType,
-    name: 'Keke',
-    riders: 'Up to 3 riders',
-    detail: '55 min est. trip',
-    detailColor: '#6b6375',
-    icon: (
-      <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
-        {/* Keke (tricycle) */}
-        <rect x="8" y="6" width="20" height="14" rx="3" fill="none" stroke="#6b6375" strokeWidth="2"/>
-        <path d="M4 20 L8 20" stroke="#6b6375" strokeWidth="2" strokeLinecap="round"/>
-        <path d="M4 14 L8 10" stroke="#6b6375" strokeWidth="2" strokeLinecap="round"/>
-        <circle cx="9"  cy="24" r="3.5" fill="none" stroke="#6b6375" strokeWidth="2"/>
-        <circle cx="27" cy="24" r="3.5" fill="none" stroke="#6b6375" strokeWidth="2"/>
-        <rect x="12" y="10" width="12" height="7" rx="1.5" fill="#6b6375" opacity="0.2"/>
-        <line x1="18" y1="6" x2="18" y2="10" stroke="#6b6375" strokeWidth="1.5"/>
-      </svg>
-    ),
-  },
-]
-
 export default function RideOptions() {
   const navigate = useNavigate()
   const location = useLocation()
