@@ -1,4 +1,5 @@
 // Customer signup — Step 1 of 2: Create your account
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
@@ -15,6 +16,9 @@ type FormData = z.infer<typeof schema>
 
 export default function CustomerSignup() {
   const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
+
   const {
     register,
     handleSubmit,
@@ -25,13 +29,31 @@ export default function CustomerSignup() {
   })
 
   const onSubmit = async (data: FormData) => {
-    const { error } = await sendEmailOtp(data.email)
-    if (error) {
-      console.error('OTP send error:', error)
-      // TODO: show inline error toast
+    setLoading(true)
+    setServerError(null)
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+
+    // Dev bypass: if Supabase isn't configured yet, skip OTP and go straight to verify
+    if (!supabaseUrl || supabaseUrl === 'your_supabase_url_here') {
+      navigate('/signup/customer/verify', {
+        state: { email: data.email, fullName: data.fullName, phone: data.phone },
+      })
+      setLoading(false)
       return
     }
-    navigate('/signup/customer/verify', { state: { email: data.email, fullName: data.fullName, phone: data.phone } })
+
+    const { error } = await sendEmailOtp(data.email)
+    setLoading(false)
+
+    if (error) {
+      setServerError('Failed to send code. Please check your email and try again.')
+      return
+    }
+
+    navigate('/signup/customer/verify', {
+      state: { email: data.email, fullName: data.fullName, phone: data.phone },
+    })
   }
 
   return (
@@ -298,29 +320,38 @@ export default function CustomerSignup() {
         padding: '16px 24px 40px',
         background: 'linear-gradient(to top, #F5F1FF 70%, transparent)',
       }}>
+        {serverError && (
+          <p style={{
+            fontFamily: 'var(--font-body)', fontSize: '13px', color: '#e53e3e',
+            textAlign: 'center', marginBottom: '10px',
+          }}>
+            {serverError}
+          </p>
+        )}
         <button
           onClick={handleSubmit(onSubmit)}
+          disabled={!isValid || loading}
           style={{
             width: '100%',
             padding: '18px',
             borderRadius: '16px',
-            background: isValid ? '#39236B' : '#d1c8e8',
-            color: isValid ? '#fff' : '#9e8fc0',
+            background: isValid && !loading ? '#39236B' : '#d1c8e8',
+            color: isValid && !loading ? '#fff' : '#9e8fc0',
             fontFamily: 'var(--font-heading)',
             fontWeight: 800,
             fontSize: '17px',
             border: 'none',
-            cursor: isValid ? 'pointer' : 'default',
+            cursor: isValid && !loading ? 'pointer' : 'default',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
             transition: 'background 0.25s, color 0.25s, transform 0.15s',
           }}
-          onMouseDown={e => { if (isValid) e.currentTarget.style.transform = 'scale(0.97)' }}
+          onMouseDown={e => { if (isValid && !loading) e.currentTarget.style.transform = 'scale(0.97)' }}
           onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
         >
-          Send email code <span style={{ fontSize: '20px' }}>→</span>
+          {loading ? 'Sending...' : <>Send email code <span style={{ fontSize: '20px' }}>→</span></>}
         </button>
       </div>
     </div>

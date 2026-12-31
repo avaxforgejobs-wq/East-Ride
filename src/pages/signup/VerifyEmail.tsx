@@ -1,7 +1,7 @@
 // Step 2 of 2 — Verify email OTP
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { verifyEmailOtp, upsertProfile } from '../../lib/auth'
+import { verifyEmailOtp, upsertProfile, sendEmailOtp } from '../../lib/auth'
 
 const CODE_LENGTH = 6
 const RESEND_SECONDS = 30
@@ -26,6 +26,8 @@ export default function VerifyEmail() {
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [canResend, setCanResend] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendError, setResendError] = useState<string | null>(null)
   const [codeState, setCodeState] = useState<CodeState>('idle')
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
@@ -65,8 +67,22 @@ export default function VerifyEmail() {
     inputRefs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus()
   }
 
-  const handleResend = () => {
-    if (!canResend) return
+  const handleResend = async () => {
+    if (!canResend || resending) return
+    setResending(true)
+    setResendError(null)
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    if (supabaseUrl && supabaseUrl !== 'your_supabase_url_here') {
+      const { error } = await sendEmailOtp(email)
+      if (error) {
+        setResending(false)
+        setResendError('Failed to resend code. Please try again.')
+        return
+      }
+    }
+
+    setResending(false)
     setCountdown(RESEND_SECONDS)
     setCanResend(false)
     setDigits(Array(CODE_LENGTH).fill(''))
@@ -246,18 +262,27 @@ export default function VerifyEmail() {
           )}
 
           {codeState !== 'valid' && (
-            <p
-              style={{
-                fontFamily: 'var(--font-body)', fontSize: '13px',
-                color: canResend ? '#6941C6' : '#9e8fc0',
-                cursor: canResend ? 'pointer' : 'default',
-              }}
-              onClick={handleResend}
-            >
-              {canResend
-                ? 'Resend code'
-                : `Resend available in ${countdown} second${countdown !== 1 ? 's' : ''}`}
-            </p>
+            <>
+              <p
+                style={{
+                  fontFamily: 'var(--font-body)', fontSize: '13px',
+                  color: canResend && !resending ? '#6941C6' : '#9e8fc0',
+                  cursor: canResend && !resending ? 'pointer' : 'default',
+                }}
+                onClick={handleResend}
+              >
+                {resending
+                  ? 'Resending...'
+                  : canResend
+                  ? 'Resend code'
+                  : `Resend available in ${countdown} second${countdown !== 1 ? 's' : ''}`}
+              </p>
+              {resendError && (
+                <p style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: '#ef4444' }}>
+                  {resendError}
+                </p>
+              )}
+            </>
           )}
         </div>
 
