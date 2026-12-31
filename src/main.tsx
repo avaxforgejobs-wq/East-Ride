@@ -9,6 +9,7 @@ import PlanRide from './pages/PlanRide.tsx'
 import RideOptions from './pages/RideOptions.tsx'
 import RoleSelect from './pages/RoleSelect.tsx'
 import Splash from './pages/Splash.tsx'
+import IncomingRequest from './pages/driver/IncomingRequest.tsx'
 import CustomerSignup from './pages/signup/CustomerSignup.tsx'
 import VerifyEmail from './pages/signup/VerifyEmail.tsx'
 
@@ -26,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/ride-options" element={<RideOptions />} />
         <Route path="/fare-offer" element={<FareOffer />} />
         <Route path="/finding-driver" element={<FindingDriver />} />
+        <Route path="/driver/incoming" element={<IncomingRequest />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

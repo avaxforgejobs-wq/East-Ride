@@ -1,6 +1,7 @@
 // Driver — Incoming ride request screen
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { supabase } from '../../lib/supabase'
 
 const REQUEST_TIMEOUT = 30 // seconds driver has to respond
 
@@ -8,6 +9,7 @@ export default function IncomingRequest() {
   const navigate = useNavigate()
   const location = useLocation()
   const {
+    rideId,
     pickup      = 'Aroma Junction, Awka',
     destination = 'COOU, Igbariam campus',
     vehicle     = 'car',
@@ -17,6 +19,7 @@ export default function IncomingRequest() {
     toPickupKm  = 1.2,
     toPickupMin = 4,
   } = (location.state as {
+    rideId?: string
     pickup?: string; destination?: string; vehicle?: string
     fare?: number; distanceKm?: number; durationMin?: number
     toPickupKm?: number; toPickupMin?: number
@@ -25,6 +28,8 @@ export default function IncomingRequest() {
   const [timeLeft, setTimeLeft] = useState(REQUEST_TIMEOUT)
   const [showCounter, setShowCounter] = useState(false)
   const [counterAmount, setCounterAmount] = useState(fare)
+  const [submitting, setSubmitting] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   // Countdown timer
   useEffect(() => {
@@ -36,20 +41,87 @@ export default function IncomingRequest() {
     return () => clearTimeout(t)
   }, [timeLeft])
 
-  const handleAccept = () => {
-    // TODO: update ride status in Supabase to 'accepted'
-    navigate('/driver/ride-active', { state: { pickup, destination, fare, distanceKm, durationMin } })
+  const handleAccept = async () => {
+    if (submitting) return
+    setActionError(null)
+
+    if (rideId) {
+      setSubmitting(true)
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        setSubmitting(false)
+        setActionError('You must be signed in as a driver to accept a ride.')
+        return
+      }
+
+      const { error } = await supabase
+        .from('rides')
+        .update({
+          driver_id: user.id,
+          status: 'accepted',
+          final_fare: fare,
+          accepted_at: new Date().toISOString(),
+        } as never)
+        .eq('id', rideId)
+        .eq('status', 'searching')
+
+      setSubmitting(false)
+      if (error) {
+        setActionError('Could not accept ride. It may have already been taken.')
+        return
+      }
+    }
+
+    navigate('/driver/ride-active', { state: { rideId, pickup, destination, fare, distanceKm, durationMin } })
   }
 
-  const handleDecline = () => {
-    // TODO: update ride status in Supabase to 'cancelled'
+  const handleDecline = async () => {
+    if (submitting) return
+    setActionError(null)
+
+    if (rideId) {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        // Only cancel if this driver was already assigned; otherwise dismiss locally
+        await supabase
+          .from('rides')
+          .update({ status: 'cancelled' } as never)
+          .eq('id', rideId)
+          .eq('driver_id', user.id)
+      }
+    }
+
     navigate(-1)
   }
 
   const handleCounterOffer = () => setShowCounter(true)
 
-  const handleSendCounter = () => {
-    // TODO: insert fare_offers row with counter amount
+  const handleSendCounter = async () => {
+    if (submitting) return
+    if (!Number.isFinite(counterAmount) || counterAmount <= 0) {
+      setActionError('Enter a valid counter-offer amount.')
+      return
+    }
+    setActionError(null)
+
+    if (rideId) {
+      setSubmitting(true)
+      const { error } = await supabase
+        .from('fare_offers')
+        .insert({
+          ride_id: rideId,
+          from_role: 'driver',
+          amount: Math.round(counterAmount),
+          status: 'pending',
+        } as never)
+
+      setSubmitting(false)
+      if (error) {
+        setActionError('Failed to send counter-offer. Please try again.')
+        return
+      }
+    }
+
     navigate(-1)
   }
 
@@ -221,13 +293,16 @@ export default function IncomingRequest() {
             </div>
             <button
               onClick={handleSendCounter}
+              disabled={submitting}
               style={{
                 width: '100%', padding: '14px', borderRadius: '12px',
-                background: '#39236B', color: '#fff', border: 'none', cursor: 'pointer',
+                background: submitting ? '#d1c8e8' : '#39236B',
+                color: submitting ? '#9e8fc0' : '#fff',
+                border: 'none', cursor: submitting ? 'default' : 'pointer',
                 fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '15px',
               }}
             >
-              Send counter-offer
+              {submitting ? 'Sending...' : 'Send counter-offer'}
             </button>
           </div>
         )}
@@ -240,41 +315,53 @@ export default function IncomingRequest() {
         background: 'linear-gradient(to top, #F5F1FF 80%, transparent)',
         display: 'flex', flexDirection: 'column', gap: '10px',
       }}>
+        {actionError && (
+          <p style={{
+            fontFamily: 'var(--font-body)', fontSize: '13px', color: '#ef4444',
+            textAlign: 'center', margin: 0,
+          }}>
+            {actionError}
+          </p>
+        )}
         {/* Accept */}
         <button
           onClick={handleAccept}
+          disabled={submitting}
           style={{
             width: '100%', padding: '18px', borderRadius: '16px',
-            background: '#39236B', color: '#fff',
+            background: submitting ? '#d1c8e8' : '#39236B',
+            color: submitting ? '#9e8fc0' : '#fff',
             fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '17px',
-            border: 'none', cursor: 'pointer',
+            border: 'none', cursor: submitting ? 'default' : 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
             boxShadow: '0 4px 20px rgba(57,35,107,0.25)',
           }}
         >
-          Accept ₦{fare.toLocaleString('en-NG')} <span style={{ fontSize: '20px' }}>→</span>
+          {submitting ? 'Accepting...' : <>Accept ₦{fare.toLocaleString('en-NG')} <span style={{ fontSize: '20px' }}>→</span></>}
         </button>
 
         {/* Decline + Counter-offer */}
         <div style={{ display: 'flex', gap: '10px' }}>
           <button
             onClick={handleDecline}
+            disabled={submitting}
             style={{
               flex: 1, padding: '16px', borderRadius: '14px',
               background: '#fff', color: '#6941C6',
               fontFamily: 'var(--font-heading)', fontWeight: 700, fontSize: '15px',
-              border: '2px solid #d1c8e8', cursor: 'pointer',
+              border: '2px solid #d1c8e8', cursor: submitting ? 'default' : 'pointer',
             }}
           >
             Decline
           </button>
           <button
             onClick={handleCounterOffer}
+            disabled={submitting}
             style={{
               flex: 1, padding: '16px', borderRadius: '14px',
               background: '#fff', color: '#6941C6',
               fontFamily: 'var(--font-heading)', fontWeight: 700, fontSize: '15px',
-              border: '2px solid #d1c8e8', cursor: 'pointer',
+              border: '2px solid #d1c8e8', cursor: submitting ? 'default' : 'pointer',
             }}
           >
             Counter-offer
