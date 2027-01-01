@@ -252,6 +252,32 @@ export default function RoleSelect() {
               )}
             </div>
           </button>
+
+          <p style={{
+            textAlign: 'center',
+            fontFamily: 'var(--font-body)',
+            fontSize: '14px',
+            color: '#6b6375',
+            marginTop: '4px',
+          }}>
+            Already have an account?{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                fontFamily: 'var(--font-body)',
+                fontWeight: 700,
+                fontSize: '14px',
+                color: '#6941C6',
+              }}
+            >
+              Log in
+            </button>
+          </p>
         </div>
       </div>
 

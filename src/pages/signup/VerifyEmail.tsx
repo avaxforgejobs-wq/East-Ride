@@ -12,7 +12,7 @@ type CodeState = 'idle' | 'valid' | 'invalid'
 export default function VerifyEmail() {
   const navigate = useNavigate()
   const location = useLocation()
-  const state    = location.state as { email?: string; fullName?: string; phone?: string; role?: 'customer' | 'driver' } | null
+  const state    = location.state as { email?: string; fullName?: string; phone?: string; role?: 'customer' | 'driver'; mode?: 'signup' | 'login' } | null
 
   // Persist email across refreshes via sessionStorage
   const emailFromState = state?.email
@@ -22,9 +22,14 @@ export default function VerifyEmail() {
   })()
   const fullName = state?.fullName ?? ''
   const phone    = state?.phone    ?? ''
+  const isLogin  = state?.mode === 'login' || location.pathname === '/login/verify'
   const role: 'customer' | 'driver' =
     state?.role ?? (location.pathname.startsWith('/signup/driver') ? 'driver' : 'customer')
-  const nextPath = role === 'driver' ? '/signup/driver/documents' : '/signup/customer/profile'
+  const nextPath = isLogin
+    ? '/dashboard'
+    : role === 'driver'
+    ? '/signup/driver/documents'
+    : '/signup/customer/profile'
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
@@ -47,7 +52,9 @@ export default function VerifyEmail() {
     const { error } = await verifyEmailOtp(email, token)
     setVerifying(false)
     if (!error) {
-      await upsertProfile({ fullName, phone, email, role })
+      if (!isLogin) {
+        await upsertProfile({ fullName, phone, email, role })
+      }
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
     } else {
@@ -128,7 +135,9 @@ export default function VerifyEmail() {
     const { error } = await verifyEmailOtp(email, token)
     setVerifying(false)
     if (!error) {
-      await upsertProfile({ fullName, phone, email, role })
+      if (!isLogin) {
+        await upsertProfile({ fullName, phone, email, role })
+      }
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
       setTimeout(() => navigate(nextPath, { state: { fullName } }), 400)
@@ -191,7 +200,7 @@ export default function VerifyEmail() {
             fontFamily: 'var(--font-body)', fontSize: '12px', fontWeight: 700,
             letterSpacing: '0.12em', color: '#6941C6', textTransform: 'uppercase',
           }}>
-            {role === 'driver' ? 'Step 1 of 3 / Verify Email' : 'Step 2 of 2 / Account'}
+            {isLogin ? 'Log in / Verify Email' : role === 'driver' ? 'Step 1 of 3 / Verify Email' : 'Step 2 of 2 / Account'}
           </p>
           <h1 style={{
             fontFamily: 'var(--font-heading)', fontWeight: 800,

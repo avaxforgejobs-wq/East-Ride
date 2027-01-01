@@ -8,6 +8,7 @@ import FindingDriver from './pages/FindingDriver.tsx'
 import PlanRide from './pages/PlanRide.tsx'
 import RideOptions from './pages/RideOptions.tsx'
 import RoleSelect from './pages/RoleSelect.tsx'
+import Login from './pages/Login.tsx'
 import Splash from './pages/Splash.tsx'
 import IncomingRequest from './pages/driver/IncomingRequest.tsx'
 import DriverDocuments from './pages/driver/DriverDocuments.tsx'
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route path="/" element={<Splash />} />
         <Route path="/home" element={<RoleSelect />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/signup/customer" element={<CustomerSignup />} />
         <Route path="/signup/customer/verify" element={<VerifyEmail />} />
         <Route path="/signup/customer/profile" element={<CustomerHome />} />
