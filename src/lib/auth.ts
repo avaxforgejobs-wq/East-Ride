@@ -66,6 +66,49 @@ export async function getCurrentUser() {
   return user
 }
 
+const SESSION_EXPIRY_KEY = 'er_session_expires_at'
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
+
+export function saveSessionExpiry(): void {
+  try {
+    localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SEVEN_DAYS_MS))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearSessionExpiry(): void {
+  try {
+    localStorage.removeItem(SESSION_EXPIRY_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function hasValidSession(): Promise<boolean> {
+  try {
+    const raw = localStorage.getItem(SESSION_EXPIRY_KEY)
+    if (!raw) return false
+    const expiresAt = Number(raw)
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+      clearSessionExpiry()
+      await supabase.auth.signOut()
+      return false
+    }
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    if (!supabaseUrl || supabaseUrl === 'your_supabase_url_here') {
+      return true
+    }
+
+    const { data: { session } } = await supabase.auth.getSession()
+    return Boolean(session)
+  } catch {
+    return false
+  }
+}
+
 export async function signOut() {
+  clearSessionExpiry()
   await supabase.auth.signOut()
 }

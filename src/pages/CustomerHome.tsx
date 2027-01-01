@@ -1,18 +1,20 @@
 // Customer home screen — main booking screen
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Map from '../components/Map'
-import { getCachedLocation, reverseGeocode, saveUserCityState, setCachedLocation } from '../lib/location'
-
-const RECENT_DESTINATIONS = [
-  { id: 1, name: 'Eke Awka Market', label: 'Recent destination' },
-]
+import { getCachedLocation, getRecentPlaces, reverseGeocode, saveUserCityState, setCachedLocation, type RecentPlace } from '../lib/location'
 
 export default function CustomerHome() {
   const navigate = useNavigate()
   const cached = getCachedLocation()
-  const initialCity = [cached?.city, cached?.state].filter(Boolean).join(', ') || 'Awka, Anambra'
-  const [city, setCity] = useState(initialCity)
+  const initialLocation =
+    cached?.placeName || [cached?.city, cached?.state].filter(Boolean).join(', ') || 'Select location'
+  const [city, setCity] = useState(initialLocation)
+  const [recentPlaces, setRecentPlaces] = useState<RecentPlace[]>([])
+
+  useEffect(() => {
+    getRecentPlaces().then(setRecentPlaces)
+  }, [])
 
   const handleLocate = async ({ lat, lng }: { lat: number; lng: number }) => {
     const geo = await reverseGeocode(lng, lat)
@@ -24,7 +26,7 @@ export default function CustomerHome() {
       state: geo?.state,
     })
     if (!geo) return
-    const label = [geo.city, geo.state].filter(Boolean).join(', ')
+    const label = geo.placeName || [geo.city, geo.state].filter(Boolean).join(', ')
     if (label) setCity(label)
     await saveUserCityState(geo.city, geo.state)
   }
@@ -91,23 +93,38 @@ export default function CustomerHome() {
           <span style={{ color: '#fff', fontSize: '20px' }}>→</span>
         </button>
 
-        {RECENT_DESTINATIONS.map(dest => (
-          <button key={dest.id} style={{ width: '100%', padding: '14px 16px', borderRadius: '14px', background: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                  <circle cx="9" cy="9" r="7" stroke="#6941C6" strokeWidth="1.8"/>
-                  <path d="M9 5 L9 9 L12 11" stroke="#6941C6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+        {recentPlaces.length === 0 ? (
+          <div style={{
+            width: '100%', padding: '14px 16px', borderRadius: '14px', background: '#fff',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.06)', textAlign: 'center',
+          }}>
+            <p style={{ fontFamily: 'var(--font-body)', fontSize: '13px', color: '#6b6375', margin: 0 }}>
+              No recent places
+            </p>
+          </div>
+        ) : (
+          recentPlaces.slice(0, 1).map(dest => (
+            <button
+              key={dest.id}
+              onClick={() => navigate('/plan-ride', { state: { destination: dest.name } })}
+              style={{ width: '100%', padding: '14px 16px', borderRadius: '14px', background: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <circle cx="9" cy="9" r="7" stroke="#6941C6" strokeWidth="1.8"/>
+                    <path d="M9 5 L9 9 L12 11" stroke="#6941C6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </div>
+                <div style={{ textAlign: 'left' }}>
+                  <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '14px', color: '#24202D' }}>{dest.name}</p>
+                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: '#6b6375' }}>{dest.sub}</p>
+                </div>
               </div>
-              <div style={{ textAlign: 'left' }}>
-                <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '14px', color: '#24202D' }}>{dest.name}</p>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: '#6b6375' }}>{dest.label}</p>
-              </div>
-            </div>
-            <span style={{ color: '#9e8fc0', fontSize: '16px' }}>›</span>
-          </button>
-        ))}
+              <span style={{ color: '#9e8fc0', fontSize: '16px' }}>›</span>
+            </button>
+          ))
+        )}
       </div>
 
       {/* ── Bottom nav ── */}

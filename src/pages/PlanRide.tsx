@@ -1,24 +1,68 @@
 // Plan your ride — route selection page
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { getCachedLocation, reverseGeocode, setCachedLocation } from '../lib/location'
-
-const RECENT_PLACES = [
-  { id: 1, name: 'Upper Iweka',       sub: 'Onitsha, Anambra' },
-  { id: 2, name: 'UNN Main Gate',     sub: 'Nsukka, Enugu' },
-  { id: 3, name: 'Abakpa Main Market', sub: 'Abakaliki, Ebonyi' },
-]
+import { useLocation, useNavigate } from 'react-router-dom'
+import { addRecentPlace, getCachedLocation, getRecentPlaces, reverseGeocode, searchPlaces, setCachedLocation, type PlaceSuggestion, type RecentPlace } from '../lib/location'
 
 export default function PlanRide() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const initialDest = (location.state as { destination?: string } | null)?.destination ?? ''
   const cached = getCachedLocation()
   const [pickup, setPickup]           = useState(cached?.placeName ?? '')
   const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(
     cached ? { lat: cached.lat, lng: cached.lng } : null
   )
   const [locating, setLocating]       = useState(false)
-  const [destination, setDestination] = useState('COOU, Igbariam campus')
+  const [destination, setDestination] = useState(initialDest)
+  const [destinationCoords, setDestinationCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [editing, setEditing]         = useState<'pickup' | 'destination' | null>(null)
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([])
+  const [searching, setSearching]     = useState(false)
+  const [recentPlaces, setRecentPlaces] = useState<RecentPlace[]>([])
+
+  useEffect(() => {
+    getRecentPlaces().then(setRecentPlaces)
+  }, [])
+
+  // Debounced place autocomplete when typing pickup or destination
+  useEffect(() => {
+    if (!editing) {
+      setSuggestions([])
+      return
+    }
+    const query = editing === 'destination' ? destination : pickup
+    if (query.trim().length < 2) {
+      setSuggestions([])
+      return
+    }
+
+    let cancelled = false
+    setSearching(true)
+    const t = setTimeout(async () => {
+      const results = await searchPlaces(query, pickupCoords)
+      if (!cancelled) {
+        setSuggestions(results)
+        setSearching(false)
+      }
+    }, 250)
+
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [editing, pickup, destination, pickupCoords])
+
+  const handleSelectSuggestion = (place: PlaceSuggestion) => {
+    if (editing === 'destination') {
+      setDestination(place.fullAddress)
+      setDestinationCoords({ lat: place.lat, lng: place.lng })
+    } else if (editing === 'pickup') {
+      setPickup(place.fullAddress)
+      setPickupCoords({ lat: place.lat, lng: place.lng })
+    }
+    setSuggestions([])
+    setEditing(null)
+  }
 
   const locatePickup = useCallback(() => {
     if (!('geolocation' in navigator) || locating) return
@@ -54,7 +98,8 @@ export default function PlanRide() {
 
   const handleSeeOptions = () => {
     if (!pickup || !destination) return
-    navigate('/ride-options', { state: { pickup, destination, pickupCoords } })
+    addRecentPlace(destination)
+    navigate('/ride-options', { state: { pickup, destination, pickupCoords, destinationCoords } })
   }
 
   return (
@@ -149,8 +194,7 @@ export default function PlanRide() {
                 <input
                   autoFocus
                   value={pickup}
-                  onChange={e => setPickup(e.target.value)}
-                  onBlur={() => setEditing(null)}
+                  onChange={e => { setPickup(e.target.value); setPickupCoords(null) }}
                   style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '15px', color: '#24202D', border: 'none', outline: 'none', background: 'transparent', width: '100%' }}
                 />
               ) : (
@@ -202,9 +246,9 @@ export default function PlanRide() {
               {editing === 'destination' ? (
                 <input
                   autoFocus
+                  placeholder="Search destination"
                   value={destination}
-                  onChange={e => setDestination(e.target.value)}
-                  onBlur={() => setEditing(null)}
+                  onChange={e => { setDestination(e.target.value); setDestinationCoords(null) }}
                   style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '15px', color: '#24202D', border: 'none', outline: 'none', background: 'transparent', width: '100%' }}
                 />
               ) : (
@@ -221,41 +265,101 @@ export default function PlanRide() {
           </div>
         </div>
 
+        {/* Autocomplete suggestions */}
+        {editing && (searching || suggestions.length > 0) && (
+          <div style={{
+            background: '#fff', borderRadius: '16px', overflow: 'hidden',
+            boxShadow: '0 4px 16px rgba(57,35,107,0.1)',
+          }}>
+            {searching && suggestions.length === 0 ? (
+              <p style={{ padding: '14px 16px', fontFamily: 'var(--font-body)', fontSize: '13px', color: '#6b6375', margin: 0 }}>
+                Searching locations...
+              </p>
+            ) : (
+              suggestions.map((place, idx) => (
+                <button
+                  key={place.id}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(place)}
+                  style={{
+                    width: '100%', padding: '13px 16px', background: '#fff', border: 'none',
+                    borderBottom: idx < suggestions.length - 1 ? '1px solid #f0ecf8' : 'none',
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left',
+                  }}
+                >
+                  <div style={{
+                    width: '32px', height: '32px', borderRadius: '10px',
+                    background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                  }}>
+                    <svg width="15" height="17" viewBox="0 0 16 20" fill="none" aria-hidden="true">
+                      <path d="M8 1 C4.1 1 1 4.1 1 8 C1 13 8 19 8 19 C8 19 15 13 15 8 C15 4.1 11.9 1 8 1 Z" stroke="#6941C6" strokeWidth="1.8" fill="none"/>
+                      <circle cx="8" cy="8" r="2.2" fill="#6941C6"/>
+                    </svg>
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '14px', color: '#24202D', margin: 0 }}>
+                      {place.name}
+                    </p>
+                    <p style={{
+                      fontFamily: 'var(--font-body)', fontSize: '12px', color: '#6b6375', margin: 0,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}>
+                      {place.fullAddress}
+                    </p>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
         {/* Recent places */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '22px', color: '#24202D' }}>
             Recent places
           </h2>
 
-          {RECENT_PLACES.map(place => (
-            <button
-              key={place.id}
-              onClick={() => setDestination(place.name)}
-              style={{
-                width: '100%', padding: '14px 16px', borderRadius: '14px',
-                background: '#fff', border: 'none', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '10px',
-                  background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                }}>
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                    <circle cx="9" cy="9" r="7" stroke="#6941C6" strokeWidth="1.8"/>
-                    <path d="M9 5 L9 9 L12 11" stroke="#6941C6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
+          {recentPlaces.length === 0 ? (
+            <div style={{
+              width: '100%', padding: '18px 16px', borderRadius: '14px',
+              background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+              textAlign: 'center',
+            }}>
+              <p style={{ fontFamily: 'var(--font-body)', fontSize: '14px', color: '#6b6375', margin: 0 }}>
+                No recent places
+              </p>
+            </div>
+          ) : (
+            recentPlaces.map(place => (
+              <button
+                key={place.id}
+                onClick={() => setDestination(place.name)}
+                style={{
+                  width: '100%', padding: '14px 16px', borderRadius: '14px',
+                  background: '#fff', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{
+                    width: '36px', height: '36px', borderRadius: '10px',
+                    background: '#F5F1FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                  }}>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                      <circle cx="9" cy="9" r="7" stroke="#6941C6" strokeWidth="1.8"/>
+                      <path d="M9 5 L9 9 L12 11" stroke="#6941C6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </div>
+                  <div style={{ textAlign: 'left' }}>
+                    <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '14px', color: '#24202D' }}>{place.name}</p>
+                    <p style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: '#6b6375' }}>{place.sub}</p>
+                  </div>
                 </div>
-                <div style={{ textAlign: 'left' }}>
-                  <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '14px', color: '#24202D' }}>{place.name}</p>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: '#6b6375' }}>{place.sub}</p>
-                </div>
-              </div>
-              <span style={{ color: '#9e8fc0', fontSize: '18px' }}>→</span>
-            </button>
-          ))}
+                <span style={{ color: '#9e8fc0', fontSize: '18px' }}>→</span>
+              </button>
+            ))
+          )}
         </div>
       </div>
 

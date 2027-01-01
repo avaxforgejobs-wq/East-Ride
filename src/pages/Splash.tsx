@@ -1,6 +1,7 @@
 // Onboarding flow — swipeable slides with animation
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { hasValidSession } from '../lib/auth'
 import OnboardSlide1 from '../components/onboarding/OnboardSlide1'
 import OnboardSlide2 from '../components/onboarding/OnboardSlide2'
 import OnboardSlide3 from '../components/onboarding/OnboardSlide3'
@@ -17,12 +18,16 @@ export default function Splash() {
   const touchStartX = useRef<number | null>(null)
   const navigate = useNavigate()
 
-  // If onboarding was already completed, skip straight to /home
+  // If user has a valid 7-day session, go straight to /dashboard; otherwise skip to /home if onboarding is done
   useEffect(() => {
-    if (localStorage.getItem(ONBOARDING_DONE_KEY)) {
-      navigate('/home', { replace: true })
-    }
-  }, [])
+    hasValidSession().then(valid => {
+      if (valid) {
+        navigate('/dashboard', { replace: true })
+      } else if (localStorage.getItem(ONBOARDING_DONE_KEY)) {
+        navigate('/home', { replace: true })
+      }
+    })
+  }, [navigate])
 
   const goTo = (index: number, dir: 'left' | 'right') => {
     if (animating) return

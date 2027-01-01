@@ -1,7 +1,7 @@
 // Step 2 of 2 — Verify email OTP
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { verifyEmailOtp, upsertProfile, sendEmailOtp } from '../../lib/auth'
+import { verifyEmailOtp, upsertProfile, sendEmailOtp, saveSessionExpiry } from '../../lib/auth'
 
 const CODE_LENGTH = 6
 const RESEND_SECONDS = 30
@@ -55,6 +55,7 @@ export default function VerifyEmail() {
       if (!isLogin) {
         await upsertProfile({ fullName, phone, email, role })
       }
+      saveSessionExpiry()
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
     } else {
@@ -138,6 +139,7 @@ export default function VerifyEmail() {
       if (!isLogin) {
         await upsertProfile({ fullName, phone, email, role })
       }
+      saveSessionExpiry()
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
       setTimeout(() => navigate(nextPath, { state: { fullName } }), 400)

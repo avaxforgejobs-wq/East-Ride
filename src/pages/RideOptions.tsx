@@ -12,18 +12,30 @@ interface RouteInfo {
   error: boolean
 }
 
-async function fetchRoute(pickup: string, destination: string, token: string): Promise<{ distanceKm: number; durationMin: number }> {
-  // Geocode both places using Mapbox Geocoding API
-  const geocode = async (place: string) => {
+type Coords = { lat: number; lng: number } | null
+
+async function fetchRoute(
+  pickup: string,
+  destination: string,
+  token: string,
+  pickupCoords?: Coords,
+  destinationCoords?: Coords
+): Promise<{ distanceKm: number; durationMin: number }> {
+  // Geocode any place that doesn't already have exact coordinates
+  const geocode = async (place: string, proximity?: Coords) => {
+    const prox = proximity ? `&proximity=${proximity.lng},${proximity.lat}` : '&proximity=7.0693,6.2104'
     const res = await fetch(
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(place)}.json?country=NG&proximity=7.0693,6.2104&access_token=${token}`
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(place)}.json?country=NG${prox}&access_token=${token}`
     )
     const data = await res.json()
-    const [lng, lat] = data.features[0]?.center ?? [7.0693, 6.2104]
+    const [lng, lat] = data.features?.[0]?.center ?? [7.0693, 6.2104]
     return { lng, lat }
   }
 
-  const [origin, dest] = await Promise.all([geocode(pickup), geocode(destination)])
+  const [origin, dest] = await Promise.all([
+    pickupCoords ? Promise.resolve(pickupCoords) : geocode(pickup),
+    destinationCoords ? Promise.resolve(destinationCoords) : geocode(destination, pickupCoords),
+  ])
 
   // Get driving route from Mapbox Directions API
   const res = await fetch(
@@ -41,8 +53,17 @@ async function fetchRoute(pickup: string, destination: string, token: string): P
 export default function RideOptions() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { pickup = 'Aroma Junction, Awka', destination = 'COOU, Igbariam campus' } =
-    (location.state as { pickup?: string; destination?: string }) ?? {}
+  const {
+    pickup = 'Aroma Junction, Awka',
+    destination = 'COOU, Igbariam campus',
+    pickupCoords = null,
+    destinationCoords = null,
+  } = (location.state as {
+    pickup?: string
+    destination?: string
+    pickupCoords?: Coords
+    destinationCoords?: Coords
+  }) ?? {}
 
   const [selected, setSelected] = useState<VehicleType>('car')
   const [route, setRoute] = useState<RouteInfo>({ distanceKm: 10, durationMin: 38, loading: true, error: false })
@@ -51,10 +72,10 @@ export default function RideOptions() {
     const token = import.meta.env.VITE_MAPBOX_TOKEN
     if (!token) { setRoute(r => ({ ...r, loading: false })); return }
 
-    fetchRoute(pickup, destination, token)
+    fetchRoute(pickup, destination, token, pickupCoords, destinationCoords)
       .then(({ distanceKm, durationMin }) => setRoute({ distanceKm, durationMin, loading: false, error: false }))
       .catch(() => setRoute(r => ({ ...r, loading: false, error: true })))
-  }, [pickup, destination])
+  }, [pickup, destination, pickupCoords, destinationCoords])
 
   // Calculate fares for each vehicle using real distance/duration
   const cityKey = detectCityKey(pickup)

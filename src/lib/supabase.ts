@@ -9,4 +9,10 @@ if (!supabaseUrl || !supabaseAnon) {
   console.warn('Supabase env vars missing — set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env')
 }
 
-export const supabase = createClient<Database>(supabaseUrl ?? '', supabaseAnon ?? '')
+export const supabase = createClient<Database>(supabaseUrl ?? '', supabaseAnon ?? '', {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+})

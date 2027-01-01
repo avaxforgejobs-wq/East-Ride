@@ -2,26 +2,50 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { reverseGeocode, setCachedLocation } from '../lib/location'
+import { hasValidSession } from '../lib/auth'
 
 type Role = 'customer' | 'driver' | null
-
-const LOC_ASKED_KEY = 'er_location_asked'
 
 export default function RoleSelect() {
   const [selected, setSelected] = useState<Role>(null)
   const [showLocModal, setShowLocModal] = useState(false)
   const navigate = useNavigate()
 
-  // Ask for location once on first visit to this page
+  // Redirect to dashboard if a 7-day session is active; otherwise show location modal unless permission is already granted
   useEffect(() => {
-    if (localStorage.getItem(LOC_ASKED_KEY)) return
-    // Small delay so the page renders first
-    const t = setTimeout(() => setShowLocModal(true), 600)
-    return () => clearTimeout(t)
-  }, [])
+    let cancelled = false
+    let t: ReturnType<typeof setTimeout> | undefined
+    const schedulePrompt = () => {
+      if (!cancelled) t = setTimeout(() => setShowLocModal(true), 600)
+    }
+
+    hasValidSession().then(valid => {
+      if (cancelled) return
+      if (valid) {
+        navigate('/dashboard', { replace: true })
+        return
+      }
+      if (navigator.permissions) {
+        navigator.permissions
+          .query({ name: 'geolocation' })
+          .then(result => {
+            if (result.state !== 'granted') {
+              schedulePrompt()
+            }
+          })
+          .catch(schedulePrompt)
+      } else {
+        schedulePrompt()
+      }
+    })
+
+    return () => {
+      cancelled = true
+      if (t) clearTimeout(t)
+    }
+  }, [navigate])
 
   const handleAllowLocation = () => {
-    localStorage.setItem(LOC_ASKED_KEY, '1')
     setShowLocModal(false)
     navigator.geolocation.getCurrentPosition(
       async pos => {
@@ -41,7 +65,6 @@ export default function RoleSelect() {
   }
 
   const handleDenyLocation = () => {
-    localStorage.setItem(LOC_ASKED_KEY, '1')
     setShowLocModal(false)
   }
 

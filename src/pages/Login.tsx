@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { supabase } from '../lib/supabase'
+import { saveSessionExpiry } from '../lib/auth'
 
 const REMEMBER_EMAIL_KEY = 'er_remember_email'
 
@@ -48,6 +49,7 @@ export default function Login() {
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
     if (!supabaseUrl || supabaseUrl === 'your_supabase_url_here') {
+      saveSessionExpiry()
       setLoading(false)
       navigate('/dashboard')
       return
@@ -65,6 +67,7 @@ export default function Login() {
       return
     }
 
+    saveSessionExpiry()
     navigate('/dashboard')
   }
 
