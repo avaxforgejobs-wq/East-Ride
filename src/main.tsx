@@ -11,6 +11,7 @@ import RoleSelect from './pages/RoleSelect.tsx'
 import Splash from './pages/Splash.tsx'
 import IncomingRequest from './pages/driver/IncomingRequest.tsx'
 import DriverDocuments from './pages/driver/DriverDocuments.tsx'
+import DriverVerification from './pages/driver/DriverVerification.tsx'
 import CustomerSignup from './pages/signup/CustomerSignup.tsx'
 import VerifyEmail from './pages/signup/VerifyEmail.tsx'
 
@@ -26,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/signup/driver" element={<CustomerSignup />} />
         <Route path="/signup/driver/verify" element={<VerifyEmail />} />
         <Route path="/signup/driver/documents" element={<DriverDocuments />} />
+        <Route path="/signup/driver/verification" element={<DriverVerification />} />
         <Route path="/dashboard" element={<CustomerHome />} />
         <Route path="/plan-ride" element={<PlanRide />} />
         <Route path="/ride-options" element={<RideOptions />} />

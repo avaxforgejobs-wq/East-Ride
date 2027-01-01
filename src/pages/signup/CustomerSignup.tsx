@@ -122,7 +122,7 @@ export default function CustomerSignup() {
             color: '#6941C6',
             textTransform: 'uppercase',
           }}>
-            Step 1 of 2 / Account
+            {role === 'driver' ? 'Step 1 of 3 / Account' : 'Step 1 of 2 / Account'}
           </p>
 
           <h1 style={{

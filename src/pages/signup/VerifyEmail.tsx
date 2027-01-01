@@ -119,7 +119,7 @@ export default function VerifyEmail() {
   const handleVerify = async () => {
     if (!isComplete || verifying) return
     if (codeState === 'valid') {
-      navigate(nextPath)
+      navigate(nextPath, { state: { fullName } })
       return
     }
     if (codeState === 'invalid') return
@@ -131,7 +131,7 @@ export default function VerifyEmail() {
       await upsertProfile({ fullName, phone, email, role })
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
-      setTimeout(() => navigate(nextPath), 400)
+      setTimeout(() => navigate(nextPath, { state: { fullName } }), 400)
     } else {
       setCodeState('invalid')
     }
@@ -191,7 +191,7 @@ export default function VerifyEmail() {
             fontFamily: 'var(--font-body)', fontSize: '12px', fontWeight: 700,
             letterSpacing: '0.12em', color: '#6941C6', textTransform: 'uppercase',
           }}>
-            Step 2 of 2 / Account
+            {role === 'driver' ? 'Step 1 of 3 / Verify Email' : 'Step 2 of 2 / Account'}
           </p>
           <h1 style={{
             fontFamily: 'var(--font-heading)', fontWeight: 800,
