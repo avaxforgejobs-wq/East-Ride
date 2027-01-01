@@ -1,7 +1,7 @@
 // Customer signup — Step 1 of 2: Create your account
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { sendEmailOtp } from '../../lib/auth'
@@ -16,6 +16,13 @@ type FormData = z.infer<typeof schema>
 
 export default function CustomerSignup() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const role: 'customer' | 'driver' =
+    location.pathname.startsWith('/signup/driver') ||
+    (location.state as { role?: string } | null)?.role === 'driver'
+      ? 'driver'
+      : 'customer'
+  const verifyPath = role === 'driver' ? '/signup/driver/verify' : '/signup/customer/verify'
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -36,8 +43,8 @@ export default function CustomerSignup() {
 
     // Dev bypass: if Supabase isn't configured yet, skip OTP and go straight to verify
     if (!supabaseUrl || supabaseUrl === 'your_supabase_url_here') {
-      navigate('/signup/customer/verify', {
-        state: { email: data.email, fullName: data.fullName, phone: data.phone },
+      navigate(verifyPath, {
+        state: { email: data.email, fullName: data.fullName, phone: data.phone, role },
       })
       setLoading(false)
       return
@@ -51,8 +58,8 @@ export default function CustomerSignup() {
       return
     }
 
-    navigate('/signup/customer/verify', {
-      state: { email: data.email, fullName: data.fullName, phone: data.phone },
+    navigate(verifyPath, {
+      state: { email: data.email, fullName: data.fullName, phone: data.phone, role },
     })
   }
 

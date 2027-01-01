@@ -1,6 +1,7 @@
 // Role selection — "Why are you joining East Ride?"
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { reverseGeocode, setCachedLocation } from '../lib/location'
 
 type Role = 'customer' | 'driver' | null
 
@@ -23,8 +24,19 @@ export default function RoleSelect() {
     localStorage.setItem(LOC_ASKED_KEY, '1')
     setShowLocModal(false)
     navigator.geolocation.getCurrentPosition(
-      () => {}, // granted — position stored by browser
-      () => {}  // denied — silent, we'll ask again on the map
+      async pos => {
+        const { latitude: lat, longitude: lng } = pos.coords
+        const geo = await reverseGeocode(lng, lat)
+        setCachedLocation({
+          lat,
+          lng,
+          placeName: geo?.placeName,
+          city: geo?.city,
+          state: geo?.state,
+        })
+      },
+      () => {}, // denied — silent, we'll ask again on the map
+      { enableHighAccuracy: true, timeout: 10000 }
     )
   }
 

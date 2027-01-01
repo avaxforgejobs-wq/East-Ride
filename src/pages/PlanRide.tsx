@@ -1,7 +1,7 @@
 // Plan your ride — route selection page
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { reverseGeocode } from '../lib/location'
+import { getCachedLocation, reverseGeocode, setCachedLocation } from '../lib/location'
 
 const RECENT_PLACES = [
   { id: 1, name: 'Upper Iweka',       sub: 'Onitsha, Anambra' },
@@ -11,8 +11,11 @@ const RECENT_PLACES = [
 
 export default function PlanRide() {
   const navigate = useNavigate()
-  const [pickup, setPickup]           = useState('Aroma Junction, Awka')
-  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const cached = getCachedLocation()
+  const [pickup, setPickup]           = useState(cached?.placeName ?? '')
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(
+    cached ? { lat: cached.lat, lng: cached.lng } : null
+  )
   const [locating, setLocating]       = useState(false)
   const [destination, setDestination] = useState('COOU, Igbariam campus')
   const [editing, setEditing]         = useState<'pickup' | 'destination' | null>(null)
@@ -25,7 +28,15 @@ export default function PlanRide() {
         const { latitude: lat, longitude: lng } = pos.coords
         setPickupCoords({ lat, lng })
         const geo = await reverseGeocode(lng, lat)
-        if (geo?.placeName) setPickup(geo.placeName)
+        const address = geo?.placeName ?? `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+        setPickup(address)
+        setCachedLocation({
+          lat,
+          lng,
+          placeName: address,
+          city: geo?.city,
+          state: geo?.state,
+        })
         setLocating(false)
       },
       () => setLocating(false),
@@ -118,7 +129,13 @@ export default function PlanRide() {
               cursor: 'pointer',
               background: editing === 'pickup' ? '#faf8ff' : '#fff',
             }}
-            onClick={() => setEditing(editing === 'pickup' ? null : 'pickup')}
+            onClick={() => {
+              if (!pickup) {
+                locatePickup()
+              } else {
+                setEditing(editing === 'pickup' ? null : 'pickup')
+              }
+            }}
           >
             {/* Route line + dot */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
@@ -137,7 +154,9 @@ export default function PlanRide() {
                   style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '15px', color: '#24202D', border: 'none', outline: 'none', background: 'transparent', width: '100%' }}
                 />
               ) : (
-                <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '15px', color: '#24202D' }}>{pickup || 'Enter pickup location'}</p>
+                <p style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: '15px', color: pickup ? '#24202D' : '#9e8fc0' }}>
+                  {locating ? 'Getting current location...' : pickup || 'Tap to use current location'}
+                </p>
               )}
             </div>
 

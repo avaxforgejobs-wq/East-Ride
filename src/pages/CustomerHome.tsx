@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Map from '../components/Map'
-import { reverseGeocode, saveUserCityState } from '../lib/location'
+import { getCachedLocation, reverseGeocode, saveUserCityState, setCachedLocation } from '../lib/location'
 
 const RECENT_DESTINATIONS = [
   { id: 1, name: 'Eke Awka Market', label: 'Recent destination' },
@@ -10,10 +10,19 @@ const RECENT_DESTINATIONS = [
 
 export default function CustomerHome() {
   const navigate = useNavigate()
-  const [city, setCity] = useState('Awka, Anambra')
+  const cached = getCachedLocation()
+  const initialCity = [cached?.city, cached?.state].filter(Boolean).join(', ') || 'Awka, Anambra'
+  const [city, setCity] = useState(initialCity)
 
   const handleLocate = async ({ lat, lng }: { lat: number; lng: number }) => {
     const geo = await reverseGeocode(lng, lat)
+    setCachedLocation({
+      lat,
+      lng,
+      placeName: geo?.placeName,
+      city: geo?.city,
+      state: geo?.state,
+    })
     if (!geo) return
     const label = [geo.city, geo.state].filter(Boolean).join(', ')
     if (label) setCity(label)
@@ -69,7 +78,7 @@ export default function CustomerHome() {
         </div>
 
         <button
-          onClick={() => navigate('/book')}
+          onClick={() => navigate('/plan-ride')}
           style={{ width: '100%', padding: '18px 16px', borderRadius: '14px', background: '#39236B', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

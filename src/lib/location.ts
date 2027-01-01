@@ -7,6 +7,33 @@ export interface ReverseGeocodeResult {
   state?: string
 }
 
+export interface CachedLocation {
+  lat: number
+  lng: number
+  placeName?: string
+  city?: string
+  state?: string
+}
+
+const LOC_CACHE_KEY = 'er_user_location'
+
+export function getCachedLocation(): CachedLocation | null {
+  try {
+    const raw = localStorage.getItem(LOC_CACHE_KEY)
+    return raw ? (JSON.parse(raw) as CachedLocation) : null
+  } catch {
+    return null
+  }
+}
+
+export function setCachedLocation(loc: CachedLocation): void {
+  try {
+    localStorage.setItem(LOC_CACHE_KEY, JSON.stringify(loc))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 interface MapboxContextItem {
   id: string
   text: string

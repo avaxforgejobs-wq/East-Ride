@@ -12,7 +12,7 @@ type CodeState = 'idle' | 'valid' | 'invalid'
 export default function VerifyEmail() {
   const navigate = useNavigate()
   const location = useLocation()
-  const state    = location.state as { email?: string; fullName?: string; phone?: string } | null
+  const state    = location.state as { email?: string; fullName?: string; phone?: string; role?: 'customer' | 'driver' } | null
 
   // Persist email across refreshes via sessionStorage
   const emailFromState = state?.email
@@ -22,12 +22,16 @@ export default function VerifyEmail() {
   })()
   const fullName = state?.fullName ?? ''
   const phone    = state?.phone    ?? ''
+  const role: 'customer' | 'driver' =
+    state?.role ?? (location.pathname.startsWith('/signup/driver') ? 'driver' : 'customer')
+  const nextPath = role === 'driver' ? '/signup/driver/documents' : '/signup/customer/profile'
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [canResend, setCanResend] = useState(false)
   const [resending, setResending] = useState(false)
   const [resendError, setResendError] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
   const [codeState, setCodeState] = useState<CodeState>('idle')
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
@@ -37,6 +41,20 @@ export default function VerifyEmail() {
     return () => clearTimeout(t)
   }, [countdown])
 
+  const runVerify = async (token: string) => {
+    if (verifying || codeState === 'valid') return
+    setVerifying(true)
+    const { error } = await verifyEmailOtp(email, token)
+    setVerifying(false)
+    if (!error) {
+      await upsertProfile({ fullName, phone, email, role })
+      setCodeState('valid')
+      sessionStorage.removeItem(EMAIL_KEY)
+    } else {
+      setCodeState('invalid')
+    }
+  }
+
   const handleChange = (index: number, value: string) => {
     const digit = value.replace(/\D/g, '').slice(-1)
     const next = [...digits]
@@ -45,6 +63,9 @@ export default function VerifyEmail() {
     setCodeState('idle')
     if (digit && index < CODE_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus()
+    }
+    if (next.every(d => d !== '')) {
+      runVerify(next.join(''))
     }
   }
 
@@ -65,6 +86,9 @@ export default function VerifyEmail() {
     setDigits(next)
     setCodeState('idle')
     inputRefs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus()
+    if (next.every(d => d !== '')) {
+      runVerify(next.join(''))
+    }
   }
 
   const handleResend = async () => {
@@ -93,15 +117,21 @@ export default function VerifyEmail() {
   const isComplete = digits.every(d => d !== '')
 
   const handleVerify = async () => {
-    if (!isComplete || codeState === 'invalid') return
+    if (!isComplete || verifying) return
+    if (codeState === 'valid') {
+      navigate(nextPath)
+      return
+    }
+    if (codeState === 'invalid') return
+    setVerifying(true)
     const token = digits.join('')
     const { error } = await verifyEmailOtp(email, token)
+    setVerifying(false)
     if (!error) {
-      // Create profile in Supabase
-      await upsertProfile({ fullName, phone, email, role: 'customer' })
+      await upsertProfile({ fullName, phone, email, role })
       setCodeState('valid')
       sessionStorage.removeItem(EMAIL_KEY)
-      setTimeout(() => navigate('/signup/customer/profile'), 600)
+      setTimeout(() => navigate(nextPath), 400)
     } else {
       setCodeState('invalid')
     }
